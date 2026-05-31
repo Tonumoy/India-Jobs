@@ -1856,11 +1856,17 @@ function initVisitorCounter() {
   const gc = SITE_CONFIG.GOATCOUNTER_CODE;
   if (gc) {
     setLabel('visitors', 'Unique visitors (deduplicated) — privacy-friendly, no cookies');
-    window.goatcounter = { no_onload: false };
+    const endpoint = `https://${gc}.goatcounter.com/count`;
+    // Set window.goatcounter.endpoint BEFORE loading count.js. This is the
+    // documented bypass for the data-goatcounter attribute lookup, which
+    // can fail when the script is async + dynamically injected (some
+    // browsers don't populate document.currentScript reliably).
+    window.goatcounter = window.goatcounter || {};
+    window.goatcounter.endpoint = endpoint;
     const s = document.createElement('script');
     s.async = true;
-    s.dataset.goatcounter = `https://${gc}.goatcounter.com/count`;
-    s.src = '//gc.zgo.at/count.js';
+    s.dataset.goatcounter = endpoint;  // also set the attribute for belt-and-suspenders
+    s.src = 'https://gc.zgo.at/count.js';
     document.head.appendChild(s);
     // GoatCounter quirk: returns 404 (with valid JSON body) when the site
     // has zero pageviews yet — so we parse the body regardless of status,
