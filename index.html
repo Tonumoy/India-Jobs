@@ -819,24 +819,27 @@ footer a { color: var(--ink-soft); text-decoration: none; }
 footer a:hover { color: var(--link); }
 .credit { font-weight: 500; color: var(--ink-soft); }
 
-/* ========== VISITOR COUNT (Goatcounter) ========== */
+/* ========== VISITOR COUNT ========== */
 .visitor-count {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: 8px;
+  padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid var(--rule);
+  background: rgba(34,197,94,0.08);
+  border: 1px solid rgba(34,197,94,0.25);
   font-size: 12px;
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
 .visitor-count .vc-dot {
-  width: 6px; height: 6px; border-radius: 50%;
+  width: 7px; height: 7px; border-radius: 50%;
   background: #22c55e;
-  box-shadow: 0 0 6px #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  animation: pulse 2s ease-in-out infinite;
 }
+.visitor-count strong { color: var(--ink); font-weight: 600; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
 /* ========== FEEDBACK SECTION (Giscus) ========== */
 .feedback-section {
@@ -850,15 +853,49 @@ footer a:hover { color: var(--link); }
 .feedback-title { font-size: 16px; font-weight: 600; color: var(--ink); margin: 0; }
 .feedback-sub { font-size: 12.5px; color: var(--ink-faint); margin: 0 0 14px; line-height: 1.5; }
 .feedback-sub strong { color: var(--ink-soft); font-weight: 500; }
-.feedback-pending {
-  padding: 18px;
-  text-align: center;
-  color: var(--ink-faint);
-  font-size: 13px;
-  border: 1px dashed var(--rule);
-  border-radius: 10px;
-  background: rgba(255,255,255,0.02);
+.feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
 }
+.fb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--rule);
+  background: rgba(255,255,255,0.04);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  cursor: pointer;
+}
+.fb-btn:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.18);
+  transform: translateY(-1px);
+}
+.fb-btn:active { transform: translateY(0); }
+.fb-btn.primary {
+  background: rgba(99,102,241,0.14);
+  border-color: rgba(99,102,241,0.4);
+  color: #c7c9ff;
+}
+.fb-btn.primary:hover { background: rgba(99,102,241,0.22); }
+.fb-icon { font-size: 15px; line-height: 1; }
+.fb-meta {
+  margin-top: 14px;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  line-height: 1.6;
+}
+.fb-meta a { color: var(--ink-soft); text-decoration: underline; text-decoration-color: var(--rule); }
+.fb-meta a:hover { color: var(--link); text-decoration-color: var(--link); }
+#giscus-container { margin-top: 12px; }
 .giscus { margin-top: 6px; }
 .giscus-frame { width: 100%; border: 0; color-scheme: normal; }
 @media (max-width: 700px) {
@@ -978,24 +1015,33 @@ footer a:hover { color: var(--link); }
   </div>
   <p class="feedback-sub">
     Found this useful? Spotted a wrong number? Want a sector added?
-    <strong>React or comment below.</strong>
-    Reading is open to everyone; posting needs a free GitHub account
-    (used only to prevent spam).
+    <strong>Send feedback below — no account required.</strong>
   </p>
-  <div id="giscus-container">
-    <div class="feedback-pending" id="feedback-pending">
-      Comments will open shortly — setup pending. In the meantime, open an
-      <a href="https://github.com/Tonumoy/India-Jobs/issues/new" target="_blank" rel="noopener" style="color:var(--link); text-decoration:underline;">issue on GitHub</a>
-      or message via the LinkedIn link below.
-    </div>
+  <div class="feedback-actions">
+    <a class="fb-btn primary" href="mailto:tonumoymukherjee2@gmail.com?subject=India%20Jobs%20%E2%80%94%20Feedback&body=What%20I%20liked%2Fwhat%27s%20wrong%2Fwhat%27s%20missing%3A%0A%0A" rel="noopener">
+      <span class="fb-icon">📧</span> Email feedback
+    </a>
+    <a class="fb-btn" href="https://github.com/Tonumoy/India-Jobs/issues/new?title=Feedback%3A%20&labels=feedback" target="_blank" rel="noopener">
+      <span class="fb-icon">💬</span> Open a GitHub issue
+    </a>
+    <a class="fb-btn" href="https://github.com/Tonumoy/India-Jobs" target="_blank" rel="noopener" aria-label="Star on GitHub">
+      <span class="fb-icon">⭐</span> Star on GitHub
+    </a>
   </div>
+  <div id="giscus-container"></div>
+  <p class="fb-meta">
+    A richer inline comments + reactions widget will appear here once
+    <a href="https://giscus.app" target="_blank" rel="noopener">Giscus</a>
+    is wired to GitHub Discussions. Until then, the buttons above work for
+    everyone, account or no account.
+  </p>
 </section>
 
 <footer>
   <div class="credit">Built by <a href="https://www.linkedin.com/in/bodhi108/" target="_blank" rel="noopener">Tonumoy Mukherjee</a> · 2026</div>
-  <div class="visitor-count" id="visitor-count" title="Unique visitors (privacy-friendly, no cookies)">
+  <div class="visitor-count" id="visitor-count" title="Cumulative visits — privacy-friendly, no cookies">
     <span class="vc-dot"></span>
-    <span id="visitor-count-num">—</span>&nbsp;visitors
+    <strong id="visitor-count-num">…</strong>&nbsp;visits
   </div>
   <div>
     <a href="https://github.com/Tonumoy/India-Jobs" target="_blank" rel="noopener">GitHub</a>
@@ -1788,37 +1834,43 @@ fetch('data.json')
   });
 
 // ============================================================================
-// VISITOR COUNTER (Goatcounter) + COMMENTS (Giscus)
+// VISITOR COUNTER + COMMENTS (Giscus, optional)
 // ----------------------------------------------------------------------------
-// Both gate on SITE_CONFIG values — empty = silent no-op. Errors are caught
-// and logged so a 3rd-party hiccup never blocks the main visualisation.
+// The visitor counter uses abacus.jasoncameron.dev — a free, no-signup,
+// in-memory hit-counter API used widely by static sites and GitHub READMEs.
+// One GET increments and returns JSON {value: N}. Page renders immediately
+// even if the request fails (we just show "—"). Goatcounter remains an
+// optional upgrade path via SITE_CONFIG.GOATCOUNTER_CODE for owners who want
+// a real analytics dashboard.
 // ============================================================================
-function initGoatcounter() {
-  const code = SITE_CONFIG.GOATCOUNTER_CODE;
-  if (!code) {
-    document.getElementById('visitor-count').style.display = 'none';
+function initVisitorCounter() {
+  const target = document.getElementById('visitor-count-num');
+  // Prefer Goatcounter if configured (real unique-visitor analytics).
+  const gc = SITE_CONFIG.GOATCOUNTER_CODE;
+  if (gc) {
+    window.goatcounter = { no_onload: false };
+    const s = document.createElement('script');
+    s.async = true;
+    s.dataset.goatcounter = `https://${gc}.goatcounter.com/count`;
+    s.src = '//gc.zgo.at/count.js';
+    document.head.appendChild(s);
+    fetch(`https://${gc}.goatcounter.com/counter//TOTAL//.json`)
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(j => { target.textContent = (j.count_unique || j.count || '—').toLocaleString(); })
+      .catch(() => { target.textContent = '—'; });
     return;
   }
-  // Pageview ping
-  window.goatcounter = { no_onload: false };
-  const s = document.createElement('script');
-  s.async = true;
-  s.dataset.goatcounter = `https://${code}.goatcounter.com/count`;
-  s.src = '//gc.zgo.at/count.js';
-  document.head.appendChild(s);
-
-  // Public hit-count fetch for the footer pill
-  const target = document.getElementById('visitor-count-num');
-  fetch(`https://${code}.goatcounter.com/counter//TOTAL//.json`)
+  // Zero-setup fallback: abacus hit counter (no signup, instant).
+  // Namespace "tonumoy-india-jobs", counter "visits". Bumps on every load.
+  fetch('https://abacus.jasoncameron.dev/hit/tonumoy-india-jobs/visits')
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
-    .then(j => { target.textContent = (j.count_unique || j.count || '—').toLocaleString(); })
-    .catch(e => { target.textContent = '—'; console.warn('visitor count fetch failed', e); });
+    .then(j => { target.textContent = (j.value || 1).toLocaleString(); })
+    .catch(() => { target.textContent = '—'; });
 }
 
 function initGiscus() {
   const cfg = SITE_CONFIG;
-  if (!cfg.GISCUS_REPO_ID || !cfg.GISCUS_CATEGORY_ID) return; // keep placeholder
-  document.getElementById('feedback-pending')?.remove();
+  if (!cfg.GISCUS_REPO_ID || !cfg.GISCUS_CATEGORY_ID) return; // keep CTA buttons only
   const s = document.createElement('script');
   s.src = 'https://giscus.app/client.js';
   s.async = true;
@@ -1830,17 +1882,17 @@ function initGiscus() {
     categoryId: cfg.GISCUS_CATEGORY_ID,
     mapping: 'pathname',
     strict: '0',
-    reactionsEnabled: '1',     // 👍❤️🎉 reactions inline
+    reactionsEnabled: '1',
     emitMetadata: '0',
-    inputPosition: 'top',      // comment box on top
-    theme: 'noborder_dark',    // matches the dark UI
+    inputPosition: 'top',
+    theme: 'noborder_dark',
     lang: 'en',
     loading: 'lazy',
   });
   document.getElementById('giscus-container').appendChild(s);
 }
 
-initGoatcounter();
+initVisitorCounter();
 initGiscus();
 </script>
 </body>
