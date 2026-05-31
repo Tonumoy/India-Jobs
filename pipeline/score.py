@@ -69,8 +69,99 @@ FALLBACK_MODELS = [
     "nousresearch/hermes-3-llama-3.1-405b:free",# ~17
     "nvidia/nemotron-nano-9b-v2:free",          # 15
     "meta-llama/llama-3.3-70b-instruct:free",   # 14
-    "meta-llama/llama-3.2-3b-instruct:free",    # small / on-device tier
+    # Removed 2026-05-31: meta-llama/llama-3.2-3b-instruct:free returns 402
+    # (Payment Required) — flipped off the free tier upstream.
 ]
+
+# ---------------------------------------------------------------------------
+# Model availability cooldowns
+# ---------------------------------------------------------------------------
+# OpenRouter's free pools are independent: each provider (Moonshot, DeepSeek,
+# Google, NVIDIA, OpenAI, ...) has its own per-account quota. When a provider
+# is saturated, *every* call to it 429s for several minutes. Walking through
+# 4-5 saturated providers on every occupation wastes ~20s/occupation in pure
+# backoff. The cooldown map below short-circuits that: a model that 429s gets
+# marked unavailable for COOLDOWN_SECONDS, after which we try it again
+# automatically — so if Kimi K2.6 quota refreshes mid-run, we resume using it
+# without restarting the script. Authenticity preserved (we always pick the
+# highest-AA-Index *available* model); ~20s/occupation reclaimed.
+COOLDOWN_SECONDS = 300              # 5 min for 429 (transient quota)
+COOLDOWN_404_SECONDS = 24 * 3600    # 24h for 404 (model gone — skip whole run)
+MODEL_COOLDOWNS: dict[str, float] = {}  # model -> unix timestamp when available
+
+
+def _cooldown_remaining(model: str) -> float:
+    """Seconds until `model` is allowed again. <=0 means available now."""
+    return MODEL_COOLDOWNS.get(model, 0.0) - time.time()
+
+
+def _mark_cooldown(model: str, seconds: float = COOLDOWN_SECONDS) -> None:
+    until = time.time() + seconds
+    prev = MODEL_COOLDOWNS.get(model, 0.0)
+    if until > prev:
+        MODEL_COOLDOWNS[model] = until
+
+
+def probe_models(client: httpx.Client, models: list[str], api_key: str) -> dict[str, str]:
+    """One tiny call per model to learn current availability.
+
+    Returns {model: status} where status is "live" | "rate_limited" | "missing"
+    | "error:<detail>". Cooldowns are set as a side effect so the main loop
+    skips dead models without burning per-occupation time on them.
+
+    Costs at most ~14 short calls (one per model) — typically zero tokens
+    billed because we cap at max_tokens=5 and most providers count nothing
+    for refusals/429s.
+    """
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://github.com/Tonumoy/India-Jobs",
+        "X-Title": "India Jobs - probe",
+    }
+    results: dict[str, str] = {}
+    print("Probing free-model availability...", file=sys.stderr)
+    for m in models:
+        try:
+            r = client.post(
+                OPENROUTER_URL,
+                json={
+                    "model": m,
+                    "messages": [{"role": "user", "content": "ping"}],
+                    "max_tokens": 5,
+                    "temperature": 0,
+                },
+                headers=headers,
+                timeout=15.0,
+            )
+            short = m.split("/")[-1]
+            if r.status_code == 200:
+                results[m] = "live"
+                print(f"  [probe] {short:<45} live", file=sys.stderr)
+            elif r.status_code == 429:
+                _mark_cooldown(m, COOLDOWN_SECONDS)
+                results[m] = "rate_limited"
+                print(f"  [probe] {short:<45} 429 (cooled {COOLDOWN_SECONDS}s)", file=sys.stderr)
+            elif r.status_code == 404:
+                _mark_cooldown(m, COOLDOWN_404_SECONDS)
+                results[m] = "missing"
+                print(f"  [probe] {short:<45} 404 (skipped this run)", file=sys.stderr)
+            elif r.status_code == 402:
+                # Payment Required — provider has flipped this model off the
+                # free tier. Hard-skip for the run so we never spend money.
+                _mark_cooldown(m, COOLDOWN_404_SECONDS)
+                results[m] = "paid"
+                print(f"  [probe] {short:<45} 402 PAID (hard-skipped — no spend)", file=sys.stderr)
+            else:
+                results[m] = f"error:HTTP {r.status_code}"
+                print(f"  [probe] {short:<45} HTTP {r.status_code}", file=sys.stderr)
+        except httpx.HTTPError as e:
+            # Network blip — don't penalize the model. Let the main loop try.
+            results[m] = f"error:{type(e).__name__}"
+            print(f"  [probe] {m.split('/')[-1]:<45} probe error: {e}", file=sys.stderr)
+    live = sum(1 for v in results.values() if v == "live")
+    print(f"  -> {live}/{len(models)} models live this run", file=sys.stderr)
+    return results
 
 
 def load_occupations() -> list[dict]:
@@ -165,6 +256,33 @@ def _regex_extract(s: str) -> dict | None:
     return {"score": score, "rationale": rationale.strip()}
 
 
+def _sanity_check_rationale(rationale: str) -> None:
+    """Reject degenerate rationales (hallucination loops, garbage tails).
+
+    The rubric caps rationales at ~75 words / ~600 chars. Anything wildly
+    longer than that, or containing a runaway character-repeat pattern, is
+    a model failure mode that the outer fallback chain should retry past.
+
+    Raises ValueError on a degenerate rationale so the caller treats this
+    as a parse failure (not a silent corrupt save).
+    """
+    if not rationale:
+        return
+    if len(rationale) > 2000:
+        raise ValueError(f"rationale too long ({len(rationale)} chars) — likely hallucination loop")
+    # Detect runaway repeats: any short substring (1-4 chars) appearing
+    # 20+ times back-to-back is a degenerate emission (e.g. '{\n{\n{\n...').
+    for window in (1, 2, 3, 4):
+        for i in range(min(len(rationale) - window * 20, 200)):
+            chunk = rationale[i:i + window]
+            if chunk * 20 in rationale:
+                raise ValueError(f"rationale contains runaway repeat {chunk!r} — degenerate emission")
+                return  # unreachable but defensive
+    # Newlines > 6 in a 75-word rationale is suspicious
+    if rationale.count("\n") > 6:
+        raise ValueError(f"rationale has {rationale.count(chr(10))} newlines — degenerate emission")
+
+
 def _parse_response(content: str) -> dict:
     """Parse the model's content into {score, rationale}. Raises ValueError on failure."""
     content = _strip_fences(content)
@@ -178,11 +296,14 @@ def _parse_response(content: str) -> dict:
             score = int(raw)
             if not (0 <= score <= 10):
                 continue
-            return {"score": score, "rationale": str(parsed.get("rationale", "")).strip()}
+            rationale = str(parsed.get("rationale", "")).strip()
+            _sanity_check_rationale(rationale)
+            return {"score": score, "rationale": rationale}
         except (json.JSONDecodeError, TypeError, ValueError):
             continue
     extracted = _regex_extract(content)
     if extracted is not None:
+        _sanity_check_rationale(extracted["rationale"])
         return extracted
     raise ValueError(f"could not extract score from response: {content[:200]!r}")
 
@@ -231,6 +352,12 @@ def score_one(client: httpx.Client, model: str, occupation: dict, page_md: str,
         }
         try:
             r = client.post(OPENROUTER_URL, json=payload, headers=headers, timeout=90.0)
+            if r.status_code == 402:
+                # Payment Required — provider flipped this model off the free
+                # tier. Cool it down hard and raise so the fallback chain
+                # routes to the next model. Never retry — would be billed.
+                _mark_cooldown(model, COOLDOWN_404_SECONDS)
+                raise RuntimeError(f"402 Payment Required from {model} — no longer free")
             if r.status_code == 429:
                 # Rate-limited — back off briefly, then fall through to the
                 # next model in the chain. Don't burn the full retry budget
@@ -238,7 +365,8 @@ def score_one(client: httpx.Client, model: str, occupation: dict, page_md: str,
                 rate_limit_seen += 1
                 if rate_limit_seen >= rate_limit_attempts:
                     last_err = RuntimeError("rate limited")
-                    print(f"  [429 x{rate_limit_seen}] {occupation['slug']} on {model.split('/')[-1]}, falling through",
+                    _mark_cooldown(model, COOLDOWN_SECONDS)
+                    print(f"  [429 x{rate_limit_seen}] {occupation['slug']} on {model.split('/')[-1]}, falling through (cooled {COOLDOWN_SECONDS}s)",
                           file=sys.stderr)
                     break  # Exit attempts loop, raise to outer fallback chain
                 wait = 5 * rate_limit_seen
@@ -275,6 +403,8 @@ def main():
     parser.add_argument("--only", help="Score only this slug (for testing)")
     parser.add_argument("--model", default=DEFAULT_MODEL, help="OpenRouter model slug")
     parser.add_argument("--dry-run", action="store_true", help="Print plan, don't call API")
+    parser.add_argument("--no-probe", action="store_true",
+                        help="Skip the startup availability probe (saves 14 calls; use if you've already verified the chain).")
     args = parser.parse_args()
 
     occupations = load_occupations()
@@ -299,12 +429,24 @@ def main():
     # fallback that duplicates the primary so we don't waste a retry on the same model.
     model_chain = [args.model] + [m for m in FALLBACK_MODELS if m != args.model]
 
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        print("OPENROUTER_API_KEY missing. Add it to .env or export it.", file=sys.stderr)
+        sys.exit(1)
+
     with httpx.Client() as client:
+        if not args.no_probe:
+            probe_models(client, model_chain, api_key)
         for occ in tqdm(to_do, desc="Scoring"):
             page_md = load_page_md(occ["slug"])
             result = None
             last_err: Exception | None = None
+            skipped_cooled = 0
             for idx, model in enumerate(model_chain):
+                remaining = _cooldown_remaining(model)
+                if remaining > 0:
+                    skipped_cooled += 1
+                    continue  # Silently skip — cooldown logged once when set
                 try:
                     result = score_one(client, model, occ, page_md)
                     if idx > 0:
@@ -315,9 +457,30 @@ def main():
                     last_err = e
                     print(f"  [model {model} failed for {occ['slug']}] {e}", file=sys.stderr)
             if result is None:
-                print(f"  [SKIP — all models failed] {occ['slug']}: {last_err}", file=sys.stderr)
-                failures.append(occ["slug"])
-                continue
+                if skipped_cooled == len(model_chain):
+                    # Every model is cooled down — wait for the earliest to recover,
+                    # then retry this occupation once. Prevents giving up during a
+                    # global quota crunch.
+                    soonest = min(_cooldown_remaining(m) for m in model_chain)
+                    wait = max(min(soonest, COOLDOWN_SECONDS), 5)
+                    print(f"  [all cooled] {occ['slug']}: waiting {int(wait)}s for capacity",
+                          file=sys.stderr)
+                    time.sleep(wait)
+                    for model in model_chain:
+                        if _cooldown_remaining(model) > 0:
+                            continue
+                        try:
+                            result = score_one(client, model, occ, page_md)
+                            print(f"  [recovered] {occ['slug']} scored via {model}",
+                                  file=sys.stderr)
+                            fallbacks_used.append((occ["slug"], model))
+                            break
+                        except Exception as e:
+                            last_err = e
+                if result is None:
+                    print(f"  [SKIP — all models failed] {occ['slug']}: {last_err}", file=sys.stderr)
+                    failures.append(occ["slug"])
+                    continue
             scores[occ["slug"]] = result
             # Save incrementally so we never lose progress
             save_scores(scores)
