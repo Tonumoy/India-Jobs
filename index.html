@@ -1039,9 +1039,9 @@ footer a:hover { color: var(--link); }
 
 <footer>
   <div class="credit">Built by <a href="https://www.linkedin.com/in/bodhi108/" target="_blank" rel="noopener">Tonumoy Mukherjee</a> · 2026</div>
-  <div class="visitor-count" id="visitor-count" title="Cumulative visits — privacy-friendly, no cookies">
+  <div class="visitor-count" id="visitor-count" title="Live visitor count — privacy-friendly, no cookies">
     <span class="vc-dot"></span>
-    <strong id="visitor-count-num">…</strong>&nbsp;visits
+    <strong id="visitor-count-num">…</strong>&nbsp;<span id="visitor-count-label">visitors</span>
   </div>
   <div>
     <a href="https://github.com/Tonumoy/India-Jobs" target="_blank" rel="noopener">GitHub</a>
@@ -1121,7 +1121,7 @@ footer a:hover { color: var(--link); }
 //   5. Paste both below.
 // ============================================================================
 const SITE_CONFIG = {
-  GOATCOUNTER_CODE: "",   // e.g. "indiajobs"  -> visitor count pill in footer
+  GOATCOUNTER_CODE: "tonumoy",   // -> tonumoy.goatcounter.com (real unique-visitor tracking)
   GISCUS_REPO: "Tonumoy/India-Jobs",
   GISCUS_REPO_ID: "",     // from https://giscus.app
   GISCUS_CATEGORY: "Feedback",
@@ -1845,23 +1845,39 @@ fetch('data.json')
 // ============================================================================
 function initVisitorCounter() {
   const target = document.getElementById('visitor-count-num');
+  const labelEl = document.getElementById('visitor-count-label');
+  const pill = document.getElementById('visitor-count');
+  const setLabel = (label, title) => {
+    if (labelEl) labelEl.textContent = label;
+    if (pill && title) pill.title = title;
+  };
+
   // Prefer Goatcounter if configured (real unique-visitor analytics).
   const gc = SITE_CONFIG.GOATCOUNTER_CODE;
   if (gc) {
+    setLabel('visitors', 'Unique visitors (deduplicated) — privacy-friendly, no cookies');
     window.goatcounter = { no_onload: false };
     const s = document.createElement('script');
     s.async = true;
     s.dataset.goatcounter = `https://${gc}.goatcounter.com/count`;
     s.src = '//gc.zgo.at/count.js';
     document.head.appendChild(s);
+    // GoatCounter quirk: returns 404 (with valid JSON body) when the site
+    // has zero pageviews yet — so we parse the body regardless of status,
+    // falling back to '—' only on actual network/parse failures.
     fetch(`https://${gc}.goatcounter.com/counter//TOTAL//.json`)
-      .then(r => r.ok ? r.json() : Promise.reject(r.status))
-      .then(j => { target.textContent = (j.count_unique || j.count || '—').toLocaleString(); })
+      .then(r => r.json().catch(() => null))
+      .then(j => {
+        if (!j) { target.textContent = '—'; return; }
+        const n = parseInt(j.count_unique ?? j.count ?? '0', 10);
+        target.textContent = Number.isFinite(n) ? n.toLocaleString() : '—';
+      })
       .catch(() => { target.textContent = '—'; });
     return;
   }
-  // Zero-setup fallback: abacus hit counter (no signup, instant).
-  // Namespace "tonumoy-india-jobs", counter "visits". Bumps on every load.
+  // Zero-setup fallback: abacus hit counter (no signup, instant). Counts
+  // raw page loads, not unique people.
+  setLabel('visits', 'Cumulative page visits — privacy-friendly, no cookies');
   fetch('https://abacus.jasoncameron.dev/hit/tonumoy-india-jobs/visits')
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
     .then(j => { target.textContent = (j.value || 1).toLocaleString(); })
