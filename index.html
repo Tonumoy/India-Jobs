@@ -819,6 +819,52 @@ footer a { color: var(--ink-soft); text-decoration: none; }
 footer a:hover { color: var(--link); }
 .credit { font-weight: 500; color: var(--ink-soft); }
 
+/* ========== VISITOR COUNT (Goatcounter) ========== */
+.visitor-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.visitor-count .vc-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+}
+
+/* ========== FEEDBACK SECTION (Giscus) ========== */
+.feedback-section {
+  margin: 36px 0 8px;
+  padding: 22px 22px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--bg-card);
+}
+.feedback-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; flex-wrap: wrap; }
+.feedback-title { font-size: 16px; font-weight: 600; color: var(--ink); margin: 0; }
+.feedback-sub { font-size: 12.5px; color: var(--ink-faint); margin: 0 0 14px; line-height: 1.5; }
+.feedback-sub strong { color: var(--ink-soft); font-weight: 500; }
+.feedback-pending {
+  padding: 18px;
+  text-align: center;
+  color: var(--ink-faint);
+  font-size: 13px;
+  border: 1px dashed var(--rule);
+  border-radius: 10px;
+  background: rgba(255,255,255,0.02);
+}
+.giscus { margin-top: 6px; }
+.giscus-frame { width: 100%; border: 0; color-scheme: normal; }
+@media (max-width: 700px) {
+  .feedback-section { padding: 16px 14px; margin: 24px 0 4px; }
+}
+
 /* ========== LOADING ========== */
 .loading {
   text-align: center;
@@ -912,8 +958,45 @@ footer a:hover { color: var(--link); }
 
 <div id="treemap"><div class="loading">Loading workforce data…</div></div>
 
+<!-- ========== FEEDBACK SECTION ========== -->
+<!--
+  Comments + reactions are powered by Giscus (GitHub Discussions). Anyone can
+  READ the conversation without an account; posting a comment or reaction
+  requires a free GitHub sign-in (filters spam for us, costs nothing).
+
+  To activate (one-time setup):
+    1. On the repo → Settings → Features → enable "Discussions"
+    2. Create a Discussion category named "Feedback" (Announcement type works well)
+    3. Install the Giscus app: https://github.com/apps/giscus
+    4. Visit https://giscus.app, paste the repo, copy the data-repo-id and data-category-id
+    5. Paste them into the SITE_CONFIG block below
+  Until then, this section shows a friendly placeholder.
+-->
+<section class="feedback-section" id="feedback" aria-labelledby="feedback-title">
+  <div class="feedback-head">
+    <h2 class="feedback-title" id="feedback-title">💬 Share your thoughts</h2>
+  </div>
+  <p class="feedback-sub">
+    Found this useful? Spotted a wrong number? Want a sector added?
+    <strong>React or comment below.</strong>
+    Reading is open to everyone; posting needs a free GitHub account
+    (used only to prevent spam).
+  </p>
+  <div id="giscus-container">
+    <div class="feedback-pending" id="feedback-pending">
+      Comments will open shortly — setup pending. In the meantime, open an
+      <a href="https://github.com/Tonumoy/India-Jobs/issues/new" target="_blank" rel="noopener" style="color:var(--link); text-decoration:underline;">issue on GitHub</a>
+      or message via the LinkedIn link below.
+    </div>
+  </div>
+</section>
+
 <footer>
   <div class="credit">Built by <a href="https://www.linkedin.com/in/bodhi108/" target="_blank" rel="noopener">Tonumoy Mukherjee</a> · 2026</div>
+  <div class="visitor-count" id="visitor-count" title="Unique visitors (privacy-friendly, no cookies)">
+    <span class="vc-dot"></span>
+    <span id="visitor-count-num">—</span>&nbsp;visitors
+  </div>
   <div>
     <a href="https://github.com/Tonumoy/India-Jobs" target="_blank" rel="noopener">GitHub</a>
     &nbsp;·&nbsp;
@@ -969,6 +1052,36 @@ footer a:hover { color: var(--link); }
 </div>
 
 <script>
+// ============================================================================
+// SITE_CONFIG — third-party integrations
+// ----------------------------------------------------------------------------
+// Fill these in to activate the visitor counter and the comments section.
+// Leave a value as "" (empty string) to keep that integration disabled —
+// the site will render the section as "setup pending" rather than break.
+//
+// GOATCOUNTER (visitor count, privacy-friendly, no cookies):
+//   1. Sign up free at https://www.goatcounter.com/signup
+//   2. Pick a code (e.g. "indiajobs"). Your site lives at <code>.goatcounter.com.
+//   3. Paste the code below as GOATCOUNTER_CODE.
+//   The page sends one pageview per visit; the footer pill auto-updates with
+//   the public hit count fetched from the JSON API.
+//
+// GISCUS (comments + reactions, GitHub Discussions-backed):
+//   1. Repo → Settings → Features → enable "Discussions"
+//   2. Create a Discussion category (e.g. "Feedback", "Announcement" type)
+//   3. Install https://github.com/apps/giscus on the repo
+//   4. Go to https://giscus.app, paste owner/repo (Tonumoy/India-Jobs),
+//      pick the category, and copy data-repo-id and data-category-id
+//   5. Paste both below.
+// ============================================================================
+const SITE_CONFIG = {
+  GOATCOUNTER_CODE: "",   // e.g. "indiajobs"  -> visitor count pill in footer
+  GISCUS_REPO: "Tonumoy/India-Jobs",
+  GISCUS_REPO_ID: "",     // from https://giscus.app
+  GISCUS_CATEGORY: "Feedback",
+  GISCUS_CATEGORY_ID: "", // from https://giscus.app
+};
+
 // ============================================================================
 // SECTOR ICONS
 // ============================================================================
@@ -1673,6 +1786,62 @@ fetch('data.json')
       '<div class="loading">Failed to load <code>data.json</code>. If you cloned the repo, run <code>uv run python pipeline/build_site_data.py</code>.</div>';
     console.error(err);
   });
+
+// ============================================================================
+// VISITOR COUNTER (Goatcounter) + COMMENTS (Giscus)
+// ----------------------------------------------------------------------------
+// Both gate on SITE_CONFIG values — empty = silent no-op. Errors are caught
+// and logged so a 3rd-party hiccup never blocks the main visualisation.
+// ============================================================================
+function initGoatcounter() {
+  const code = SITE_CONFIG.GOATCOUNTER_CODE;
+  if (!code) {
+    document.getElementById('visitor-count').style.display = 'none';
+    return;
+  }
+  // Pageview ping
+  window.goatcounter = { no_onload: false };
+  const s = document.createElement('script');
+  s.async = true;
+  s.dataset.goatcounter = `https://${code}.goatcounter.com/count`;
+  s.src = '//gc.zgo.at/count.js';
+  document.head.appendChild(s);
+
+  // Public hit-count fetch for the footer pill
+  const target = document.getElementById('visitor-count-num');
+  fetch(`https://${code}.goatcounter.com/counter//TOTAL//.json`)
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(j => { target.textContent = (j.count_unique || j.count || '—').toLocaleString(); })
+    .catch(e => { target.textContent = '—'; console.warn('visitor count fetch failed', e); });
+}
+
+function initGiscus() {
+  const cfg = SITE_CONFIG;
+  if (!cfg.GISCUS_REPO_ID || !cfg.GISCUS_CATEGORY_ID) return; // keep placeholder
+  document.getElementById('feedback-pending')?.remove();
+  const s = document.createElement('script');
+  s.src = 'https://giscus.app/client.js';
+  s.async = true;
+  s.crossOrigin = 'anonymous';
+  Object.assign(s.dataset, {
+    repo: cfg.GISCUS_REPO,
+    repoId: cfg.GISCUS_REPO_ID,
+    category: cfg.GISCUS_CATEGORY,
+    categoryId: cfg.GISCUS_CATEGORY_ID,
+    mapping: 'pathname',
+    strict: '0',
+    reactionsEnabled: '1',     // 👍❤️🎉 reactions inline
+    emitMetadata: '0',
+    inputPosition: 'top',      // comment box on top
+    theme: 'noborder_dark',    // matches the dark UI
+    lang: 'en',
+    loading: 'lazy',
+  });
+  document.getElementById('giscus-container').appendChild(s);
+}
+
+initGoatcounter();
+initGiscus();
 </script>
 </body>
 </html>
