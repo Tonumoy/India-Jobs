@@ -30,8 +30,8 @@
     "model": "openai/gpt-oss-120b:free"
   },
   "civil-engineers": {
-    "score": 3,
-    "rationale": "",
+    "score": 4,
+    "rationale": "Civil engineering combines digital design tools (CAD, BIM) where AI can automate drafting and optimization, but the core work involves on‑site supervision, physical judgment, and coordination that are hard to replace. AI will reshape parts of the workflow, especially in planning and analysis, but the role remains mixed physical/cognitive.",
     "model": "openai/gpt-oss-120b:free"
   },
   "architects": {
@@ -101,7 +101,7 @@
   },
   "hcltech-engineers": {
     "score": 8,
-    "rationale": "",
+    "rationale": "The role is fully digital—coding, system design, and client‑facing software delivery—all of which are increasingly handled by LLM‑based code assistants and automated testing tools. In India’s export‑oriented IT services, AI‑driven productivity gains erode the cost advantage of offshore engineers, pushing firms to hire fewer engineers for the same output. Hence AI exposure is high.",
     "model": "openai/gpt-oss-120b:free"
   },
   "midtier-it": {
@@ -605,8 +605,8 @@
     "model": "openai/gpt-oss-120b:free"
   },
   "ml-engineers": {
-    "score": 9,
-    "rationale": "",
+    "score": 7,
+    "rationale": "ML/AI engineers produce fully digital artifacts (models, code, data pipelines) that AI tools can now generate, test, and optimize, dramatically boosting productivity and eroding offshore cost advantages. However, core research, model design, and problem framing still require human expertise, keeping the role defensible but highly exposed.",
     "model": "openai/gpt-oss-120b:free"
   },
   "devops-sre": {

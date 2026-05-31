@@ -266,8 +266,13 @@ def _sanity_check_rationale(rationale: str) -> None:
     Raises ValueError on a degenerate rationale so the caller treats this
     as a parse failure (not a silent corrupt save).
     """
-    if not rationale:
-        return
+    # Empty or trivially short rationale is a model failure mode — the rubric
+    # requires 2-3 sentence justification (~75 words), so anything under 40
+    # chars is either blank or a single fragment with no real explanation.
+    # Reject so the fallback chain retries on another model. Authenticity:
+    # every score must be traceable to a real explanation, not a bare number.
+    if len(rationale.strip()) < 40:
+        raise ValueError(f"rationale too short ({len(rationale)} chars) — likely empty/truncated")
     if len(rationale) > 2000:
         raise ValueError(f"rationale too long ({len(rationale)} chars) — likely hallucination loop")
     # Detect runaway repeats: any short substring (1-4 chars) appearing

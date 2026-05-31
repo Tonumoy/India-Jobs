@@ -25,11 +25,39 @@ Usage:
 
 from __future__ import annotations
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 DATA_DIR = ROOT / "data"
+
+
+def _summarise_models(scores: dict) -> str:
+    """Return a human-readable summary of which models produced the scores.
+
+    Skips the `_meta` row (seed/calibration metadata) so the summary reflects
+    real LLM output, not the stale seed label. Example outputs:
+      "openai/gpt-oss-120b:free (244/244)"
+      "openai/gpt-oss-120b:free (213) + nvidia/nemotron-3-super-120b-a12b:free (30) + 1 other"
+    """
+    models = Counter(
+        v.get("model", "unknown")
+        for k, v in scores.items()
+        if not k.startswith("_") and isinstance(v, dict)
+    )
+    if not models:
+        return "n/a"
+    top = models.most_common(3)
+    total = sum(models.values())
+    if len(models) == 1:
+        m, c = top[0]
+        return f"{m} ({c}/{total})"
+    parts = [f"{m} ({c})" for m, c in top]
+    extra = len(models) - len(top)
+    if extra > 0:
+        parts.append(f"{extra} other")
+    return " + ".join(parts)
 
 
 def main():
@@ -66,8 +94,12 @@ def main():
             "total_occupations": len(bundle["occupations"]),
             "total_sectors": len(by_sector),
             "total_workforce_covered": sum(o["value"] for o in bundle["occupations"]),
-            "last_updated": bundle["meta"]["last_updated"],
-            "scoring_model": next(iter(scores.values())).get("model", "n/a") if scores else "n/a",
+            # last_updated reflects when this site artifact was rebuilt — which
+            # is what users actually want to see ("freshness of the scores"),
+            # not the dataset-curation date in occupations.json.
+            "last_updated": date.today().isoformat(),
+            "dataset_curated": bundle["meta"]["last_updated"],
+            "scoring_models": _summarise_models(scores),
             "edu_codes": bundle["meta"]["edu_codes"],
             "hire_codes": bundle["meta"]["hire_codes"],
         },

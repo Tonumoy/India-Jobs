@@ -3,8 +3,9 @@
     "total_occupations": 244,
     "total_sectors": 26,
     "total_workforce_covered": 565585000,
-    "last_updated": "2026-05-29",
-    "scoring_model": "seed/expert-calibrated",
+    "last_updated": "2026-05-31",
+    "dataset_curated": "2026-05-29",
+    "scoring_models": "openai/gpt-oss-120b:free (213) + nvidia/nemotron-3-super-120b-a12b:free (30) + openai/gpt-oss-20b:free (1)",
     "edu_codes": {
       "1": "None / Primary",
       "2": "10th / 12th",
@@ -168,13 +169,13 @@
           "n": "Civil engineers",
           "s": "civil-engineers",
           "v": 800000,
-          "ai": 3,
+          "ai": 4,
           "h": 0,
           "p": 600000,
           "e": 4,
           "src": "NSDC CSSC report",
           "u": "https://constructionskills.in/",
-          "r": ""
+          "r": "Civil engineering combines digital design tools (CAD, BIM) where AI can automate drafting and optimization, but the core work involves on‑site supervision, physical judgment, and coordination that are hard to replace. AI will reshape parts of the workflow, especially in planning and analysis, but the role remains mixed physical/cognitive."
         },
         {
           "n": "Architects",
@@ -633,7 +634,7 @@
           "e": 4,
           "src": "HCLTech Q4 FY25",
           "u": "https://www.hcltech.com/investors",
-          "r": ""
+          "r": "The role is fully digital—coding, system design, and client‑facing software delivery—all of which are increasingly handled by LLM‑based code assistants and automated testing tools. In India’s export‑oriented IT services, AI‑driven productivity gains erode the cost advantage of offshore engineers, pushing firms to hire fewer engineers for the same output. Hence AI exposure is high."
         },
         {
           "n": "Tech Mahindra engineers",
@@ -711,13 +712,13 @@
           "n": "ML / AI engineers",
           "s": "ml-engineers",
           "v": 280000,
-          "ai": 9,
+          "ai": 7,
           "h": 3,
           "p": 1800000,
           "e": 4,
           "src": "NASSCOM + AIM Research",
           "u": "https://analyticsindiamag.com/research/",
-          "r": ""
+          "r": "ML/AI engineers produce fully digital artifacts (models, code, data pipelines) that AI tools can now generate, test, and optimize, dramatically boosting productivity and eroding offshore cost advantages. However, core research, model design, and problem framing still require human expertise, keeping the role defensible but highly exposed."
         },
         {
           "n": "DevOps & site reliability engineers",
