@@ -819,27 +819,6 @@ footer a { color: var(--ink-soft); text-decoration: none; }
 footer a:hover { color: var(--link); }
 .credit { font-weight: 500; color: var(--ink-soft); }
 
-/* ========== VISITOR COUNT ========== */
-.visitor-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(34,197,94,0.08);
-  border: 1px solid rgba(34,197,94,0.25);
-  font-size: 12px;
-  color: var(--ink-soft);
-  font-variant-numeric: tabular-nums;
-}
-.visitor-count .vc-dot {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 8px #22c55e;
-  animation: pulse 2s ease-in-out infinite;
-}
-.visitor-count strong { color: var(--ink); font-weight: 600; }
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
 /* ========== FEEDBACK SECTION (Giscus) ========== */
 .feedback-section {
@@ -1039,10 +1018,6 @@ footer a:hover { color: var(--link); }
 
 <footer>
   <div class="credit">Built by <a href="https://www.linkedin.com/in/bodhi108/" target="_blank" rel="noopener">Tonumoy Mukherjee</a> · 2026</div>
-  <div class="visitor-count" id="visitor-count" title="Live visitor count — privacy-friendly, no cookies">
-    <span class="vc-dot"></span>
-    <strong id="visitor-count-num">…</strong>&nbsp;<span id="visitor-count-label">visitors</span>
-  </div>
   <div>
     <a href="https://github.com/Tonumoy/India-Jobs" target="_blank" rel="noopener">GitHub</a>
     &nbsp;·&nbsp;
@@ -1101,16 +1076,15 @@ footer a:hover { color: var(--link); }
 // ============================================================================
 // SITE_CONFIG — third-party integrations
 // ----------------------------------------------------------------------------
-// Fill these in to activate the visitor counter and the comments section.
-// Leave a value as "" (empty string) to keep that integration disabled —
-// the site will render the section as "setup pending" rather than break.
+// Empty values = silent no-op; the site renders cleanly without them.
 //
-// GOATCOUNTER (visitor count, privacy-friendly, no cookies):
-//   1. Sign up free at https://www.goatcounter.com/signup
-//   2. Pick a code (e.g. "indiajobs"). Your site lives at <code>.goatcounter.com.
-//   3. Paste the code below as GOATCOUNTER_CODE.
-//   The page sends one pageview per visit; the footer pill auto-updates with
-//   the public hit count fetched from the JSON API.
+// GOATCOUNTER (pageview tracking → owner's dashboard, privacy-friendly):
+//   - The page sends one pageview per visit to <code>.goatcounter.com.
+//   - We DO NOT display a public counter on the page itself (the public
+//     JSON endpoint is cached ~30 min server-side, which felt stale).
+//     The owner sees real-time visits in the dashboard.
+//   To enable: sign up at https://www.goatcounter.com/signup, pick a
+//   code, paste it below.
 //
 // GISCUS (comments + reactions, GitHub Discussions-backed):
 //   1. Repo → Settings → Features → enable "Discussions"
@@ -1118,10 +1092,10 @@ footer a:hover { color: var(--link); }
 //   3. Install https://github.com/apps/giscus on the repo
 //   4. Go to https://giscus.app, paste owner/repo (Tonumoy/India-Jobs),
 //      pick the category, and copy data-repo-id and data-category-id
-//   5. Paste both below.
+//   5. Paste both below. Widget appears below the CTA buttons.
 // ============================================================================
 const SITE_CONFIG = {
-  GOATCOUNTER_CODE: "tonumoy",   // -> tonumoy.goatcounter.com (real unique-visitor tracking)
+  GOATCOUNTER_CODE: "tonumoy",   // -> tonumoy.goatcounter.com (pageview tracking only)
   GISCUS_REPO: "Tonumoy/India-Jobs",
   GISCUS_REPO_ID: "",     // from https://giscus.app
   GISCUS_CATEGORY: "Feedback",
@@ -1834,60 +1808,27 @@ fetch('data.json')
   });
 
 // ============================================================================
-// VISITOR COUNTER + COMMENTS (Giscus, optional)
+// VISITOR TRACKING (GoatCounter) + COMMENTS (Giscus, optional)
 // ----------------------------------------------------------------------------
-// The visitor counter uses abacus.jasoncameron.dev — a free, no-signup,
-// in-memory hit-counter API used widely by static sites and GitHub READMEs.
-// One GET increments and returns JSON {value: N}. Page renders immediately
-// even if the request fails (we just show "—"). Goatcounter remains an
-// optional upgrade path via SITE_CONFIG.GOATCOUNTER_CODE for owners who want
-// a real analytics dashboard.
+// We track pageviews to the owner's GoatCounter dashboard but DO NOT show a
+// public count on the page itself. The /counter/*.json endpoint is cached
+// server-side for ~30 min, which made the footer pill feel stale/stuck;
+// the owner sees real-time data in the dashboard, visitors see the viz.
 // ============================================================================
-function initVisitorCounter() {
-  const target = document.getElementById('visitor-count-num');
-  const labelEl = document.getElementById('visitor-count-label');
-  const pill = document.getElementById('visitor-count');
-  const setLabel = (label, title) => {
-    if (labelEl) labelEl.textContent = label;
-    if (pill && title) pill.title = title;
-  };
-
-  // Prefer Goatcounter if configured (real unique-visitor analytics).
+function initVisitorTracking() {
   const gc = SITE_CONFIG.GOATCOUNTER_CODE;
-  if (gc) {
-    setLabel('visitors', 'Unique visitors (deduplicated) — privacy-friendly, no cookies');
-    const endpoint = `https://${gc}.goatcounter.com/count`;
-    // Set window.goatcounter.endpoint BEFORE loading count.js. This is the
-    // documented bypass for the data-goatcounter attribute lookup, which
-    // can fail when the script is async + dynamically injected (some
-    // browsers don't populate document.currentScript reliably).
-    window.goatcounter = window.goatcounter || {};
-    window.goatcounter.endpoint = endpoint;
-    const s = document.createElement('script');
-    s.async = true;
-    s.dataset.goatcounter = endpoint;  // also set the attribute for belt-and-suspenders
-    s.src = 'https://gc.zgo.at/count.js';
-    document.head.appendChild(s);
-    // GoatCounter quirk: returns 404 (with valid JSON body) when the site
-    // has zero pageviews yet — so we parse the body regardless of status,
-    // falling back to '—' only on actual network/parse failures.
-    fetch(`https://${gc}.goatcounter.com/counter//TOTAL//.json`)
-      .then(r => r.json().catch(() => null))
-      .then(j => {
-        if (!j) { target.textContent = '—'; return; }
-        const n = parseInt(j.count_unique ?? j.count ?? '0', 10);
-        target.textContent = Number.isFinite(n) ? n.toLocaleString() : '—';
-      })
-      .catch(() => { target.textContent = '—'; });
-    return;
-  }
-  // Zero-setup fallback: abacus hit counter (no signup, instant). Counts
-  // raw page loads, not unique people.
-  setLabel('visits', 'Cumulative page visits — privacy-friendly, no cookies');
-  fetch('https://abacus.jasoncameron.dev/hit/tonumoy-india-jobs/visits')
-    .then(r => r.ok ? r.json() : Promise.reject(r.status))
-    .then(j => { target.textContent = (j.value || 1).toLocaleString(); })
-    .catch(() => { target.textContent = '—'; });
+  if (!gc) return;
+  const endpoint = `https://${gc}.goatcounter.com/count`;
+  // Set window.goatcounter.endpoint BEFORE loading count.js — the documented
+  // bypass for the data-goatcounter attribute lookup, which uses
+  // document.currentScript and can be null with async + dynamic injection.
+  window.goatcounter = window.goatcounter || {};
+  window.goatcounter.endpoint = endpoint;
+  const s = document.createElement('script');
+  s.async = true;
+  s.dataset.goatcounter = endpoint;  // belt-and-suspenders
+  s.src = 'https://gc.zgo.at/count.js';
+  document.head.appendChild(s);
 }
 
 function initGiscus() {
@@ -1914,7 +1855,7 @@ function initGiscus() {
   document.getElementById('giscus-container').appendChild(s);
 }
 
-initVisitorCounter();
+initVisitorTracking();
 initGiscus();
 </script>
 </body>
