@@ -1,14 +1,22 @@
-name: Weekly rescore
+name: Daily rescore
+
+# A free OpenRouter account may make about 50 free-model requests per day, so
+# all 244 occupations cannot be scored in one run. Each day this scores the 35
+# oldest ones, which refreshes the whole map about once a week.
 
 on:
   schedule:
-    # Monday 04:00 IST = Sunday 22:30 UTC. GitHub cron only supports whole
-    # UTC hours, so we use the closest UTC slot.
-    - cron: "30 22 * * 0"
+    # 22:47 UTC = 04:17 IST. Off the full hour, when GitHub is less busy.
+    - cron: "47 22 * * *"
   workflow_dispatch:
+    inputs:
+      limit:
+        description: "How many occupations to score"
+        default: "35"
 
 permissions:
   contents: write
+  pages: write
 
 concurrency:
   group: rescore
@@ -17,43 +25,52 @@ concurrency:
 jobs:
   rescore:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@v5
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
-        with:
-          version: "latest"
+        uses: astral-sh/setup-uv@v7
 
       - name: Install dependencies
         run: uv sync
 
-      - name: Re-score all occupations
+      - name: Re-score the oldest occupations
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          LIMIT: ${{ inputs.limit || '35' }}
         run: |
           if [ -z "$OPENROUTER_API_KEY" ]; then
             echo "::error::OPENROUTER_API_KEY secret is not set. Add it under Settings -> Secrets and variables -> Actions."
             exit 1
           fi
-          uv run python pipeline/score.py --force --model moonshotai/kimi-k2.6:free
+          # Stops by itself well before the job timeout, so results get saved.
+          uv run python pipeline/score.py --force --limit "$LIMIT" --max-minutes 40
 
-      - name: Rebuild data.json and CSV
+      # always(): keep whatever was scored, even if the step above failed.
+      - name: Rebuild, commit and push if scores changed
+        id: publish
+        if: always()
         run: |
+          if git diff --quiet -- data/scores.json; then
+            echo "No new scores, nothing to publish."
+            exit 0
+          fi
           uv run python pipeline/build_site_data.py
           uv run python pipeline/make_csv.py
-
-      - name: Commit and push if changed
-        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data.json data/scores.json data/occupations.csv
-          if git diff --cached --quiet; then
-            echo "No changes to commit — data is identical to previous run."
-          else
-            git commit -m "chore: weekly rescore $(date -u +'%Y-%m-%d')"
-            git push
-          fi
+          git commit -m "chore: daily rescore $(date -u +'%Y-%m-%d')"
+          git pull --rebase
+          git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # A push made with GITHUB_TOKEN may not start a Pages build by itself.
+      - name: Ask GitHub Pages to rebuild the site
+        if: always() && steps.publish.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" \
+            || echo "::warning::Could not request a Pages build. Check that the site updated."
