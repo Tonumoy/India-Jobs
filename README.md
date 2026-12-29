@@ -74,9 +74,11 @@ The scoring script is hardened against rate-limits, truncated JSON, null respons
 
 ## Auto-update
 
-`.github/workflows/rescore.yml` runs **every Monday at 04:00 IST**. It re-runs the full pipeline on GitHub's servers using the `OPENROUTER_API_KEY` repository secret, commits any updated `data.json` / `scores.json` / `occupations.csv` to `main`, and GitHub Pages re-deploys automatically. Each run costs $0 (free models).
+`.github/workflows/rescore.yml` runs **every day at about 04:17 IST**. Free OpenRouter accounts are limited to about 50 free-model requests per day, so each run re-scores the **35 oldest** occupations. That refreshes all 244 about once a week. It uses the `OPENROUTER_API_KEY` repository secret, commits the updated `data.json` / `scores.json` / `occupations.csv` to `main`, and GitHub Pages re-deploys. Each run costs $0 (free models only).
 
-You can also trigger it manually at any time: **Actions → Weekly rescore → Run workflow**.
+Every score stores the model that made it and, from this version on, the date it was made (`scored_at`).
+
+You can also trigger it manually at any time: **Actions → Daily rescore → Run workflow**.
 
 ## Setup (local)
 
@@ -104,7 +106,8 @@ A free OpenRouter key is at [openrouter.ai/keys](https://openrouter.ai/keys). It
 make help            # show all commands
 make all             # full pipeline: pages → score → csv → site
 make score           # re-score only what's missing
-make rescore         # force re-score everything
+make rescore-batch   # re-score the 35 oldest (fits the free daily limit)
+make rescore         # force re-score everything (needs a 1,000/day account)
 make site            # rebuild data.json from current scores
 make serve           # serve locally on http://localhost:8000
 ```

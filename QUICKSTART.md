@@ -31,11 +31,11 @@ The "I just want to get it running" guide. The full [README.md](README.md) has t
 
 ## What's in scores.json right now
 
-**Real LLM output.** Every one of the 244 occupations was scored by an OpenRouter model (primary: `nvidia/nemotron-3-super-120b-a12b:free`, fallback: `openai/gpt-oss-120b:free`). Each entry has `score`, `rationale`, and `model`.
+**Real LLM output.** Every one of the 244 occupations was scored by a free OpenRouter model. Each entry has `score`, `rationale`, `model`, and (for newer scores) `scored_at`. The mix of models in use is in `data.json` under `meta.scoring_models`.
 
 The site renders the same data two ways: **Grid** (fast rectangular treemap, default) and **Organic** (Voronoi treemap — irregular polygons sized exactly to employment). Toggle in the controls bar. The Voronoi view computes on first switch (~3–6 seconds) then caches per viewport.
 
-The full pipeline re-runs automatically every Monday at 04:00 IST via [.github/workflows/rescore.yml](.github/workflows/rescore.yml), so the live site stays current as model quality improves. All scoring uses **free OpenRouter models — $0 cost per re-score**.
+A batch of the 35 oldest scores is refreshed every day via [.github/workflows/rescore.yml](.github/workflows/rescore.yml), so the whole map is renewed about once a week. All scoring uses **free OpenRouter models: $0 cost**.
 
 ---
 
@@ -79,10 +79,10 @@ You'll need Python 3.11+ and `uv` (a Python package manager).
 4. **Install dependencies and run the pipeline:**
    ```bash
    make install   # uv sync
-   make rescore   # force re-score with the default free model
+   make rescore-batch   # re-score the 35 oldest occupations
    make site      # rebuild data.json
    ```
-   Takes ~30 min – 3 hours depending on free-tier rate-limits. Cost: $0.
+   Usually a few minutes, up to 40 if free models are busy. Cost: $0. A free account allows about 50 requests a day, so run it once a day.
 
 5. **Preview locally:**
    ```bash
@@ -106,7 +106,7 @@ The killer feature of this architecture: write any 0–10 rubric, re-score, get 
 
 Then:
 ```bash
-make rescore    # ignores cache, re-runs everything
+make rescore    # re-runs everything: needs 244+ requests, see the note below
 make site       # rebuild data.json
 make serve      # preview
 git add -A && git commit -m "Re-score for humanoid robotics" && git push
@@ -114,17 +114,21 @@ git add -A && git commit -m "Re-score for humanoid robotics" && git push
 
 Same data, completely different story.
 
+> A free OpenRouter account allows about 50 free-model requests a day. For a new rubric, either run `make rescore-batch` daily for a week, or buy $10 of credits once, which raises the limit to 1,000 a day. Free models still cost $0.
+
 ---
 
-## Enable the weekly auto-rescore (in your fork)
+## Enable the daily auto-rescore (in your fork)
 
 If you forked, the workflow runs but won't have your API key yet:
 
 1. Go to **Settings → Secrets and variables → Actions → New repository secret**.
 2. Name: `OPENROUTER_API_KEY`. Secret: paste your key. **Add secret.**
-3. Manual test: **Actions → Weekly rescore → Run workflow → main → Run**. Takes ~30 min – 3 hours.
+3. Manual test: **Actions → Daily rescore → Run workflow → main → Run**. It stops by itself after 40 minutes at most.
 
-Done. Every Monday at 04:00 IST the site auto-refreshes with the latest LLM scores.
+Done. Every day the 35 oldest scores are refreshed.
+
+**If the workflow shows "Disabled":** GitHub switches off scheduled workflows after 60 days without a commit. Open **Actions → Daily rescore** and click **Enable workflow**.
 
 ---
 
@@ -136,7 +140,7 @@ Done. Every Monday at 04:00 IST the site auto-refreshes with the latest LLM scor
 
 **OpenRouter returns 401:** The `.env` file isn't being read. Check that `.env` is in the repo root (not in `pipeline/`), and the line is exactly `OPENROUTER_API_KEY=sk-or-v1-...` (no quotes, no spaces, no trailing blank lines).
 
-**OpenRouter returns 429 during scoring:** That's normal — free-tier models are rate-limited. `score.py` has a 15-model fallback chain and retries with exponential backoff. Just let it run.
+**OpenRouter returns 429 during scoring:** That's normal — free-tier models are rate-limited. `score.py` moves to the next free model when one is busy, and stops cleanly when the daily limit is reached. Run it again tomorrow and it continues with the oldest scores.
 
 **GitHub Pages shows 404:** Two common causes — (1) URL is case-sensitive: `tonumoy.github.io/India-Jobs/` works, `tonumoy.github.io/india-jobs/` does not. (2) In **Settings → Pages**, folder must be `/(root)`, not `/docs`.
 

@@ -26,7 +26,6 @@ Usage:
 from __future__ import annotations
 import json
 from collections import Counter, defaultdict
-from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -60,7 +59,21 @@ def _summarise_models(scores: dict) -> str:
     return " + ".join(parts)
 
 
+def _last_updated(scores: dict, out: Path, fallback: str) -> str:
+    """Date of the newest score. Rebuilding the site must not make it look fresh."""
+    dates = [v["scored_at"][:10] for k, v in scores.items()
+             if not k.startswith("_") and isinstance(v, dict) and v.get("scored_at")]
+    if dates:
+        return max(dates)
+    # Older scores carry no date: keep whatever the site already shows.
+    try:
+        return json.loads(out.read_text(encoding="utf-8"))["meta"]["last_updated"]
+    except (OSError, ValueError, KeyError):
+        return fallback
+
+
 def main():
+    out = ROOT / "data.json"
     with open(DATA_DIR / "occupations.json") as f:
         bundle = json.load(f)
 
@@ -94,10 +107,8 @@ def main():
             "total_occupations": len(bundle["occupations"]),
             "total_sectors": len(by_sector),
             "total_workforce_covered": sum(o["value"] for o in bundle["occupations"]),
-            # last_updated reflects when this site artifact was rebuilt — which
-            # is what users actually want to see ("freshness of the scores"),
-            # not the dataset-curation date in occupations.json.
-            "last_updated": date.today().isoformat(),
+            # Date of the newest LLM score, not the date of this build.
+            "last_updated": _last_updated(scores, out, bundle["meta"]["last_updated"]),
             "dataset_curated": bundle["meta"]["last_updated"],
             "scoring_models": _summarise_models(scores),
             "edu_codes": bundle["meta"]["edu_codes"],
@@ -109,7 +120,6 @@ def main():
         ],
     }
 
-    out = ROOT / "data.json"
     out.write_text(json.dumps(site_data, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Wrote {out} ({out.stat().st_size:,} bytes, {len(bundle['occupations'])} occupations).")
 
