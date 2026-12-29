@@ -1,7 +1,7 @@
 # India Jobs — one-command pipeline
 # Usage: just type `make` to see what each command does.
 
-.PHONY: help install pages score csv site serve rescore clean all
+.PHONY: help install pages score csv site serve rescore rescore-batch clean all
 
 help:
 	@echo "India Jobs pipeline — common commands:"
@@ -14,7 +14,8 @@ help:
 	@echo "  make serve       Serve the site locally at http://localhost:8000"
 	@echo ""
 	@echo "  make all         Run the full pipeline (pages → score → csv → site)"
-	@echo "  make rescore     Force re-score all occupations with the LLM"
+	@echo "  make rescore-batch  Re-score the 35 oldest (fits the free daily limit)"
+	@echo "  make rescore     Force re-score everything (needs a 1,000/day account)"
 	@echo "  make clean       Remove generated files (keeps source data)"
 	@echo ""
 	@echo "First time? See QUICKSTART.md"
@@ -27,6 +28,9 @@ pages:
 
 score:
 	uv run python pipeline/score.py
+
+rescore-batch:
+	uv run python pipeline/score.py --force --limit 35
 
 rescore:
 	uv run python pipeline/score.py --force
